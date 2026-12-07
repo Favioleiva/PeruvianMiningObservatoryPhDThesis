@@ -6,7 +6,7 @@
   <title>Peruvian Mining Observatory | Observatorio Minero del Perú</title>
   <meta name="description" content="Interactive bilingual district-level geospatial platform for Peruvian mining activity (1,793 districts, 1993–2025). Foundation: Leiva (forthcoming, Chapter 2)." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 30,16 16,30 2,16' fill='%23C8102E'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <!-- Header: Favio Leiva Author Credit First + Peruvian Census Observatory Editorial Identity -->
@@ -18,7 +18,7 @@
           <span class="author-name">Favio Leiva</span>
           <span class="author-sep" aria-hidden="true">·</span>
           <span class="powered-badge">Powered by Gemini 4 Neon via Antigravity</span>
-          <span class="version-pill" id="header-version-pill" title="Observatory Release Version">v1.1.0</span>
+          <span class="version-pill" id="header-version-pill" title="Observatory Release Version">v1.2.0</span>
         </div>
         <h1 class="brand-title" id="ui-brand-title">Peruvian Mining Observatory</h1>
         <div class="brand-sub" id="ui-brand-sub">1,793 Harmonized Districts (1993) · Monthly Space-Time Atlas</div>
@@ -109,6 +109,12 @@
       </div>
 
       <div class="sidebar-body" id="sidebar-body">
+        <div class="rank-mode-tabs" id="rank-mode-tabs" role="tablist" aria-label="Ranking Mode">
+          <button type="button" class="rank-tab active" data-rank-mode="current" role="tab" aria-selected="true" data-i18n="rank_tab_current">Current</button>
+          <button type="button" class="rank-tab" data-rank-mode="period" role="tab" aria-selected="false" data-i18n="rank_tab_period">Global</button>
+          <button type="button" class="rank-tab" data-rank-mode="peaks" role="tab" aria-selected="false" data-i18n="rank_tab_peaks">Peaks</button>
+        </div>
+
         <section class="rank-card">
           <div class="rank-card-head">
             <h3 data-i18n="rank_top10">Top 10 Highest</h3>
@@ -209,6 +215,14 @@
             <button type="button" class="pb-btn pb-btn-primary" id="btn-pb-play" title="Play / Pause" aria-label="Play or Pause">▶</button>
             <button type="button" class="pb-btn" id="btn-pb-next" title="Next" aria-label="Next">▶|</button>
             <button type="button" class="pb-btn" id="btn-pb-loop" aria-pressed="false" title="Loop" aria-label="Loop">↻</button>
+          </div>
+
+          <div class="playback-range" aria-label="Analysis Time Window">
+            <label for="range-from" data-i18n="range_from">From</label>
+            <select id="range-from" class="range-select" aria-label="Start Period"></select>
+            <label for="range-to" data-i18n="range_to">To</label>
+            <select id="range-to" class="range-select" aria-label="End Period"></select>
+            <button type="button" class="mini-btn range-reset-btn" id="btn-range-full" data-i18n="range_full" title="Reset to full time range">Full</button>
           </div>
 
           <div class="period-display">
@@ -367,6 +381,13 @@
           <ul class="release-list">
             <li>
               <div class="release-head">
+                <span class="version-pill">v1.2.0</span>
+                <strong data-i18n="release_v12_title">Version 1.2.0 — Custom Time Window &amp; 3-Mode Territorial Rankings.</strong>
+              </div>
+              <p class="muted-small" data-i18n="release_v12_desc">Added customizable [From, To] analysis time windows (Option A: fixed full-panel color scale for intertemporal comparability; scoped playback, trajectory zoom, cumulative totals, KPIs &amp; CSV exports) and 3 left-panel ranking modes: Current month, Global period (Cumulative Sum / Active Mean), and Peaks (ranking of district maxima M_i with click-to-jump-peak-month).</p>
+            </li>
+            <li>
+              <div class="release-head">
                 <span class="version-pill">v1.1.0</span>
                 <strong data-i18n="release_v11_title">Version 1.1.0 — Mineral × Metallurgical Stage Disaggregation.</strong>
               </div>
@@ -386,6 +407,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=29"></script>
+  <script type="module" src="js/app.js?v=30"></script>
 </body>
 </html>

@@ -106,16 +106,14 @@ export function computeRankings(payload, varMeta, districts, periodIdx, geoMask)
  * Precomputes the national historical trajectory once per indicator switch (<3 ms).
  * Honors spatial aggregation rule: sum for additive variables, mean for indices/rates.
  */
-export function computeNationalTrajectory(payload, varMeta) {
+export function computeNationalTrajectory(payload, varMeta, startIdx = 0, endIdx = null) {
   const { nPeriods, nDistricts, values, status, variableId, minVal } = payload;
+  const rStart = Math.max(0, startIdx | 0);
+  const rEnd = endIdx === null ? nPeriods - 1 : Math.min(nPeriods - 1, Math.max(rStart, endIdx | 0));
   const signed = isSignedIndicator(variableId, varMeta);
   const aggRule = String(varMeta?.spatial_aggregation_rule || "").toLowerCase();
   const fam = String(varMeta?.ui_family_en || "").toLowerCase();
   const isAdditive = aggRule.includes("sum") && !aggRule.includes("non-additive") && !signed;
-  // Flow indicators (production & investment) show National Cumulative Sum below the fold;
-  // Employment & non-additive indices/shares (B3, reserve share) show National Active District Count
-  // (never duplicating the National Total/Mean chart above);
-  // Capital stock & remaining reserves USD show National Sum.
   const isFlow = isAdditive && (
     fam.includes("production") || fam.includes("investment")
   );
@@ -127,9 +125,10 @@ export function computeNationalTrajectory(payload, varMeta) {
     : (signed ? minVal + 1e-5 : 0);
 
   const series = new Float64Array(nPeriods);
+  series.fill(NaN);
   const counts = new Uint16Array(nPeriods);
   let runningCum = 0;
-  for (let t = 0; t < nPeriods; t++) {
+  for (let t = rStart; t <= rEnd; t++) {
     const off = t * nDistricts;
     let acc = 0, cnt = 0;
     for (let i = 0; i < nDistricts; i++) {
@@ -149,7 +148,7 @@ export function computeNationalTrajectory(payload, varMeta) {
     counts[t] = cnt;
     if (mode === "cumulative_sum") {
       if (cnt > 0) runningCum += acc;
-      series[t] = cnt > 0 ? runningCum : (t > 0 ? series[t - 1] : NaN);
+      series[t] = cnt > 0 ? runningCum : (t > rStart ? series[t - 1] : NaN);
     } else if (mode === "sum") {
       series[t] = cnt > 0 ? acc : NaN;
     } else {
@@ -157,6 +156,65 @@ export function computeNationalTrajectory(payload, varMeta) {
     }
   }
   return { series, counts, mode };
+}
+
+/**
+ * Computes Tab 2 ("period" — Cumulative Sum for flows, Active Mean for indices/stocks)
+ * and Tab 3 ("peaks" — Ranking over each active district's maximum M_i = max X_{i,t} in [rStart, rEnd]).
+ */
+export function computeWindowRankings(payload, varMeta, districts, rStart, rEnd, geoMask, mode) {
+  const { nDistricts, values, status, variableId, minVal, periods } = payload;
+  const signed = isSignedIndicator(variableId, varMeta);
+  const aggRule = String(varMeta?.spatial_aggregation_rule || "").toLowerCase();
+  const fam = String(varMeta?.ui_family_en || "").toLowerCase();
+  const isFlowSum = !signed && aggRule.includes("sum") && !aggRule.includes("non-additive") && (
+    fam.includes("production") || fam.includes("investment")
+  );
+  const floorCutoff = variableId === "IND_B3_001"
+    ? -0.7011144555433326 + 1e-4
+    : (signed ? minVal + 1e-5 : 0);
+
+  const eligible = [];
+  for (let i = 0; i < nDistricts; i++) {
+    if (geoMask && !geoMask[i]) continue;
+    let acc = 0, cnt = 0, maxV = -Infinity, peakIdx = -1;
+    for (let t = rStart; t <= rEnd; t++) {
+      const off = t * nDistricts + i;
+      const st = status[off];
+      const v = values[off];
+      if (st !== 0 || !Number.isFinite(v)) continue;
+      const active = signed ? (v > floorCutoff) : (v > 0);
+      if (!active) continue;
+      acc += v;
+      cnt++;
+      if (v > maxV) { maxV = v; peakIdx = t; }
+    }
+    if (cnt > 0) {
+      const val = mode === "peaks" ? maxV : (isFlowSum ? acc : acc / cnt);
+      eligible.push({
+        idx: i,
+        u: districts[i].u,
+        name: districts[i].dist,
+        dep: districts[i].dep,
+        prov: districts[i].prov,
+        val,
+        peakIdx: mode === "peaks" ? peakIdx : -1,
+        peakPeriod: mode === "peaks" && peakIdx >= 0 ? periods[peakIdx] : "",
+      });
+    }
+  }
+
+  const topSorted = [...eligible].sort((a, b) => (b.val - a.val) || (a.u < b.u ? -1 : a.u > b.u ? 1 : 0));
+  const botSorted = [...eligible].sort((a, b) => (a.val - b.val) || (a.u < b.u ? -1 : a.u > b.u ? 1 : 0));
+  return {
+    mode,
+    isFlowSum,
+    signed,
+    nEligible: eligible.length,
+    maxEligible: topSorted.length ? topSorted[0].val : 1,
+    top10: topSorted.slice(0, 10),
+    bottom10: botSorted.slice(0, 10),
+  };
 }
 
 export class AnalyticsPanel {
@@ -173,16 +231,21 @@ export class AnalyticsPanel {
     this.districts = null;
     this.nationalData = null;
     this.lastRanking = null;
+    this.lastWindowRanking = null;
+    this.rankMode = "current"; // "current" | "period" | "peaks"
+    this.rangeStart = 0;
+    this.rangeEnd = 0;
+    this._winCacheKey = "";
     this.lang = "en";
 
-    // Click-to-jump-month on National & Territorial historical charts
+    // Click-to-jump-month on National & Territorial historical charts (scoped to [rangeStart, rangeEnd])
     for (const c of [this.natCanvas, this.terrCanvas]) {
       c.addEventListener("click", (e) => {
-        if (!this.payload || this.payload.nPeriods <= 1) return;
+        if (!this.payload || this.rangeEnd <= this.rangeStart) return;
         const rect = c.getBoundingClientRect();
         const padL = 48, padR = 12;
         const ratio = Math.min(Math.max((e.clientX - rect.left - padL) / (rect.width - padL - padR), 0), 1);
-        this.onJumpPeriod(Math.round(ratio * (this.payload.nPeriods - 1)));
+        this.onJumpPeriod(this.rangeStart + Math.round(ratio * (this.rangeEnd - this.rangeStart)));
       });
     }
   }
@@ -191,7 +254,23 @@ export class AnalyticsPanel {
     this.payload = payload;
     this.varMeta = varMeta;
     this.districts = districts;
-    this.nationalData = computeNationalTrajectory(payload, varMeta);
+    this.rangeStart = 0;
+    this.rangeEnd = Math.max(0, payload.nPeriods - 1);
+    this._winCacheKey = "";
+    this.nationalData = computeNationalTrajectory(payload, varMeta, this.rangeStart, this.rangeEnd);
+  }
+
+  setTimeRange(startIdx, endIdx) {
+    if (!this.payload) return;
+    this.rangeStart = Math.max(0, startIdx | 0);
+    this.rangeEnd = Math.min(this.payload.nPeriods - 1, Math.max(this.rangeStart, endIdx | 0));
+    this._winCacheKey = "";
+    this.nationalData = computeNationalTrajectory(this.payload, this.varMeta, this.rangeStart, this.rangeEnd);
+  }
+
+  setRankMode(mode) {
+    this.rankMode = mode === "period" || mode === "peaks" ? mode : "current";
+    this._winCacheKey = "";
   }
 
   update(periodIdx, geoMask, selectedIndices, lang, i18n) {
@@ -208,16 +287,39 @@ export class AnalyticsPanel {
     document.getElementById("stat-mean").textContent = formatNumber(rk.mean, lang);
     document.getElementById("stat-median").textContent = formatNumber(rk.median, lang);
 
-    // 2. Render Top 10 & Bottom 10 Rankings
+    // 2. Render Top 10 & Bottom 10 Rankings (Tab 1: Current | Tab 2: Period Sum/Mean | Tab 3: Peaks M_i)
     const unit = lang === "es" ? this.varMeta.unit_es : this.varMeta.unit_en;
-    const ruleText = rk.signed ? i18n.rank_rule_signed : i18n.rank_rule_pos;
+    const pFrom = this.payload.periods[this.rangeStart];
+    const pTo = this.payload.periods[this.rangeEnd];
+    let displayRk = rk;
+    let ruleText = rk.signed ? i18n.rank_rule_signed : i18n.rank_rule_pos;
+
+    if (this.rankMode === "period" || this.rankMode === "peaks") {
+      const geoSig = geoMask ? `${geoMask.reduce((a, b) => a + b, 0)}` : "ALL";
+      const key = `${this.payload.variableId}|${this.rangeStart}|${this.rangeEnd}|${geoSig}|${this.rankMode}`;
+      if (this._winCacheKey !== key) {
+        this.lastWindowRanking = computeWindowRankings(
+          this.payload, this.varMeta, this.districts, this.rangeStart, this.rangeEnd, geoMask, this.rankMode
+        );
+        this._winCacheKey = key;
+      }
+      displayRk = this.lastWindowRanking;
+      if (this.rankMode === "period") {
+        ruleText = displayRk.isFlowSum
+          ? `${i18n.rank_rule_period_sum} (${pFrom}–${pTo})`
+          : `${i18n.rank_rule_period_mean} (${pFrom}–${pTo})`;
+      } else {
+        ruleText = `${i18n.rank_rule_peaks} (${pFrom}–${pTo})`;
+      }
+    }
+
     document.getElementById("ranking-rule-note").textContent = `${ruleText} · ${i18n.rank_unit_prefix}: ${unit}`;
-    document.getElementById("top10-count").textContent = `${rk.top10.length}`;
-    document.getElementById("bot10-count").textContent = `${rk.bottom10.length}`;
+    document.getElementById("top10-count").textContent = `${displayRk.top10.length}`;
+    document.getElementById("bot10-count").textContent = `${displayRk.bottom10.length}`;
 
     const selectedSet = new Set(selectedIndices);
-    this._renderRankList("rank-top-list", rk.top10, rk.maxEligible, unit, selectedSet, i18n.rank_empty, true);
-    this._renderRankList("rank-bottom-list", rk.bottom10, rk.maxEligible, unit, selectedSet, i18n.rank_empty, false);
+    this._renderRankList("rank-top-list", displayRk.top10, displayRk.maxEligible, unit, selectedSet, i18n.rank_empty, true);
+    this._renderRankList("rank-bottom-list", displayRk.bottom10, displayRk.maxEligible, unit, selectedSet, i18n.rank_empty, false);
 
     // 3. Draw 3 Synchronized Canvas Charts
     const primarySel = selectedIndices.length ? selectedIndices[selectedIndices.length - 1] : -1;
@@ -245,18 +347,19 @@ export class AnalyticsPanel {
       btn.dataset.ubigeo = r.u;
       btn.setAttribute("aria-pressed", String(selectedSet.has(r.idx)));
       const pct = Math.min(100, Math.max(4, (Math.abs(r.val) / maxAbs) * 100));
+      const metaSuffix = r.peakPeriod ? `${r.peakPeriod}·${r.dep}` : `${r.u}·${r.dep}`;
       btn.innerHTML = `
         <span class="rank-row-top">
           <span class="rank-row-left">
             <span class="rank-pos">${i + 1}.</span>
-            <span class="rank-name" title="${r.name} (${r.u} · ${r.dep})">${r.name}</span>
-            <span class="rank-meta-inline">${r.u}·${r.dep}</span>
+            <span class="rank-name" title="${r.name} (${r.u} · ${r.dep}${r.peakPeriod ? ` · Peak ${r.peakPeriod}` : ""})">${r.name}</span>
+            <span class="rank-meta-inline">${metaSuffix}</span>
           </span>
           <span class="rank-val">${formatNumber(r.val, this.lang)}</span>
         </span>
         <span class="rank-track"><span class="rank-bar ${isTop ? "bar-top" : "bar-bot"}" style="width:${pct.toFixed(1)}%"></span></span>
       `;
-      btn.addEventListener("click", () => this.onSelectDistrict(r.idx, true));
+      btn.addEventListener("click", () => this.onSelectDistrict(r.idx, true, r.peakIdx ?? -1));
       li.appendChild(btn);
       frag.appendChild(li);
     });
@@ -367,10 +470,14 @@ export class AnalyticsPanel {
       if (titleEl) titleEl.textContent = i18n.chart_nat_title_active;
     }
 
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const spanN = Math.max(1, rEnd - rStart);
+
     this._shadeRegimes(ctx, padL, padT, cw, ch);
 
     let yMin = Infinity, yMax = -Infinity;
-    for (let t = 0; t < n; t++) {
+    for (let t = rStart; t <= rEnd; t++) {
       if (Number.isFinite(series[t])) {
         const tv = xf(series[t]);
         if (tv < yMin) yMin = tv;
@@ -384,9 +491,9 @@ export class AnalyticsPanel {
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     let down = false;
-    for (let t = 0; t < n; t++) {
+    for (let t = rStart; t <= rEnd; t++) {
       if (Number.isFinite(series[t])) {
-        const x = padL + (n > 1 ? (t / (n - 1)) * cw : cw / 2);
+        const x = padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : cw / 2);
         const y = padT + ch - ((xf(series[t]) - yMin) / (yMax - yMin)) * ch;
         if (!down) { ctx.moveTo(x, y); down = true; } else ctx.lineTo(x, y);
       } else { down = false; }
@@ -454,21 +561,26 @@ export class AnalyticsPanel {
 
   _shadeRegimes(ctx, padL, padT, cw, ch) {
     const regimes = this.payload.regimeCodes;
-    const n = regimes.length;
-    for (let t = 0; t < n; t++) {
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const spanN = Math.max(1, rEnd - rStart);
+    const barW = Math.max(cw / (rEnd - rStart + 1) + 1, 1);
+    for (let t = rStart; t <= rEnd; t++) {
       const r = regimes[t];
       if (r === 1 || r === 2) {
         ctx.fillStyle = "rgba(254, 243, 199, 0.5)";
-        ctx.fillRect(padL + (n > 1 ? (t / (n - 1)) * cw : 0), padT, Math.max(cw / n + 1, 1), ch);
+        ctx.fillRect(padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : 0), padT, barW, ch);
       } else if (r === 3) {
         ctx.fillStyle = "rgba(237, 233, 254, 0.5)";
-        ctx.fillRect(padL + (n > 1 ? (t / (n - 1)) * cw : 0), padT, Math.max(cw / n + 1, 1), ch);
+        ctx.fillRect(padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : 0), padT, barW, ch);
       }
     }
   }
 
   _drawPlayheadAndAxes(ctx, w, h, padL, padR, padT, cw, ch, yMin, yMax, activeIdx, dotVal) {
-    const n = this.payload.nPeriods;
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const spanN = Math.max(1, rEnd - rStart);
     ctx.strokeStyle = "#E5EAF0";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -476,7 +588,8 @@ export class AnalyticsPanel {
     ctx.moveTo(padL, padT + ch); ctx.lineTo(w - padR, padT + ch);
     ctx.stroke();
 
-    const px = padL + (n > 1 ? (activeIdx / (n - 1)) * cw : cw / 2);
+    const clampedIdx = Math.min(Math.max(activeIdx, rStart), rEnd);
+    const px = padL + (rEnd > rStart ? ((clampedIdx - rStart) / spanN) * cw : cw / 2);
     ctx.strokeStyle = "#C8102E";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -498,8 +611,8 @@ export class AnalyticsPanel {
     ctx.fillText(formatNumber(yMax, this.lang), padL - 4, padT + 8);
     ctx.fillText(formatNumber(yMin, this.lang), padL - 4, padT + ch);
     ctx.textAlign = "left";
-    ctx.fillText(this.payload.periods[0], padL, h - 5);
+    ctx.fillText(this.payload.periods[rStart], padL, h - 5);
     ctx.textAlign = "right";
-    ctx.fillText(this.payload.periods[n - 1], w - padR, h - 5);
+    ctx.fillText(this.payload.periods[rEnd], w - padR, h - 5);
   }
 }

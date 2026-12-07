@@ -4,12 +4,12 @@
  * High-Performance Temporal Playback (ROADMAP §3.4) + Bilingual ES/EN Metadata.
  */
 
-import { I18N, APA_CITATION_PLAIN } from "./i18n.js?v=19";
+import { I18N, APA_CITATION_PLAIN } from "./i18n.js?v=20";
 import { ObservatoryDataLoader } from "./dataLoader.js?v=4";
 import { MapCanvasEngine, RAMP_CSS_GRADIENT, getStructuralFloorCutoff } from "./mapEngine.js?v=11";
-import { TemporalPlaybackEngine } from "./playbackEngine.js?v=6";
-import { DistrictDrawer, formatNumber } from "./districtDrawer.js?v=12";
-import { AnalyticsPanel, MULTI_PALETTE } from "./analyticsPanel.js?v=16";
+import { TemporalPlaybackEngine } from "./playbackEngine.js?v=7";
+import { DistrictDrawer, formatNumber } from "./districtDrawer.js?v=13";
+import { AnalyticsPanel, MULTI_PALETTE } from "./analyticsPanel.js?v=17";
 import { ReferencePriceModal, populateDownloadsModal } from "./priceTableModal.js?v=10";
 import { exportMapPng } from "./exportPng.js?v=7";
 
@@ -142,7 +142,12 @@ class ObservatoryApp {
     );
 
     this.analytics = new AnalyticsPanel({
-      onSelectDistrict: (idx, shouldCenter) => this._handleSelectDistrict(idx, false, shouldCenter),
+      onSelectDistrict: (idx, shouldCenter, peakPeriodIdx = -1) => {
+        if (peakPeriodIdx >= 0) {
+          this.playback.jumpTo(peakPeriodIdx);
+        }
+        this._handleSelectDistrict(idx, false, shouldCenter);
+      },
       onJumpPeriod: (periodIdx) => this.playback.jumpTo(periodIdx),
     });
 
@@ -222,12 +227,55 @@ class ObservatoryApp {
     document.getElementById("slider-min-label").textContent = payload.periods[0] || "—";
     document.getElementById("slider-max-label").textContent = payload.periods[payload.nPeriods - 1] || "—";
 
+    // Populate [From, To] window selectors for this indicator
+    this._populateTimeRangeSelectors(payload.periods, 0, Math.max(0, payload.nPeriods - 1));
+
     this.playback.configure(payload.nPeriods, startIdx);
     this.drawer.setIndicator(payload, this.loader.varById.get(variableId), startIdx, this.lang, I18N[this.lang]);
     this._renderTemporalFrame(startIdx);
 
     this._syncHierarchyDropdowns(variableId);
     this._setLoading(false);
+  }
+
+  _populateTimeRangeSelectors(periods, rStart, rEnd) {
+    const fromSel = document.getElementById("range-from");
+    const toSel = document.getElementById("range-to");
+    if (!fromSel || !toSel) return;
+    const opts = periods.map((p, i) => `<option value="${i}">${p}</option>`).join("");
+    fromSel.innerHTML = opts;
+    toSel.innerHTML = opts;
+    fromSel.value = String(rStart);
+    toSel.value = String(rEnd);
+  }
+
+  setTimeWindow(startIdx, endIdx) {
+    if (!this.currentPayload) return;
+    const maxI = this.currentPayload.nPeriods - 1;
+    let s = Math.min(Math.max(0, startIdx | 0), maxI);
+    let e = Math.min(Math.max(0, endIdx | 0), maxI);
+    if (s > e) e = s;
+
+    const fromSel = document.getElementById("range-from");
+    const toSel = document.getElementById("range-to");
+    if (fromSel) fromSel.value = String(s);
+    if (toSel) toSel.value = String(e);
+
+    // Option A: map color scale stays fixed on full panel; playback, slider, charts, KPIs, CSV & rankings scope to [s, e]
+    this.playback.setRange(s, e);
+    const activeIdx = this.playback.currentIndex;
+
+    const slider = document.getElementById("time-slider");
+    slider.min = String(s);
+    slider.max = String(e);
+    slider.value = String(activeIdx);
+    document.getElementById("slider-min-label").textContent = this.currentPayload.periods[s] || "—";
+    document.getElementById("slider-max-label").textContent = this.currentPayload.periods[e] || "—";
+    this._buildRegimeTrack(this.currentPayload.regimeCodes.slice(s, e + 1));
+
+    this.analytics.setTimeRange(s, e);
+    this.drawer.setTimeRange(s, e, activeIdx);
+    this._renderTemporalFrame(activeIdx);
   }
 
   _renderTemporalFrame(periodIdx) {
@@ -633,6 +681,48 @@ class ObservatoryApp {
     document.getElementById("select-process").addEventListener("change", (e) => {
       this.selectIndicator(e.target.value);
     });
+
+    // v1.2.0: Custom [From, To] time window controls
+    const fromSel = document.getElementById("range-from");
+    const toSel = document.getElementById("range-to");
+    const fullBtn = document.getElementById("btn-range-full");
+    if (fromSel && toSel) {
+      fromSel.addEventListener("change", () => {
+        const s = Number(fromSel.value);
+        const e = Math.max(s, Number(toSel.value));
+        this.setTimeWindow(s, e);
+      });
+      toSel.addEventListener("change", () => {
+        const e = Number(toSel.value);
+        const s = Math.min(Number(fromSel.value), e);
+        this.setTimeWindow(s, e);
+      });
+    }
+    if (fullBtn) {
+      fullBtn.addEventListener("click", () => {
+        if (!this.currentPayload) return;
+        this.setTimeWindow(0, this.currentPayload.nPeriods - 1);
+      });
+    }
+
+    // v1.2.0: 3-Tab Left-Panel Ranking Switcher (Current | Global | Peaks)
+    const tabsWrap = document.getElementById("rank-mode-tabs");
+    if (tabsWrap) {
+      tabsWrap.addEventListener("click", (e) => {
+        const btn = e.target.closest(".rank-tab");
+        if (!btn) return;
+        const mode = btn.dataset.rankMode || "current";
+        this.analytics.setRankMode(mode);
+        for (const el of tabsWrap.querySelectorAll(".rank-tab")) {
+          const isAct = el === btn;
+          el.classList.toggle("active", isAct);
+          el.setAttribute("aria-selected", String(isAct));
+        }
+        if (this.currentPayload) {
+          this.analytics.update(this.playback.currentIndex, this.geoMask, this.selectedIndices, this.lang, I18N[this.lang]);
+        }
+      });
+    }
 
     // Instant bilingual search across all 298 indicators
     const searchInput = document.getElementById("indicator-search");

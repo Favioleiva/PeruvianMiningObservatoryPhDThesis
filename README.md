@@ -1,4 +1,4 @@
-# Peruvian Mining Observatory | Observatorio Minero del Perú (`v1.1.0`)
+# Peruvian Mining Observatory | Observatorio Minero del Perú (`v1.2.0`)
 
 **Author:** Favio Leiva (Nagoya University)  
 **Powered by:** Gemini 4 Neon via Antigravity
@@ -32,12 +32,16 @@ Specific citation: `(Leiva, 2026, Chapter 2)`.
 ## Version History / Versiones
 
 ### English
+- **Version 1.2.0 — Custom Time Window & 3-Mode Territorial Rankings.**
+  - Added customizable `[From, To]` analysis time windows (Option A: fixed full-panel color scale for intertemporal comparability; scoped playback, trajectory zoom, cumulative totals, KPIs, and CSV exports) and 3 left-panel ranking tabs: **Current** (slider month), **Global** (Cumulative Sum for flows / Active Mean for indices & stocks), and **Peaks** (ranking of each active district's maximum value $M_i$ with click-to-jump-peak-month).
 - **Version 1.1.0 — Mineral × Metallurgical Stage Disaggregation.**
   - Added full cascading `Category → Mineral/Product → Stage/Phase` (`Concentration`, `Smelting`, `Refining`, `Extraction / Direct`) disaggregation for both **Monetary (`GVP2007_PhD`, constant 2007 USD)** and **Physical (`kg`)** Mining Production across all 1,793 districts (`95` active `Mineral × Stage` series each, exact additivity to `VAL_MON_001_GVP2007_PHD`), plus downloadable by-stage Float64 Parquets.
 - **Version 1.0.0 — First official release.**
   - **Published on Vercel:** December 8, 2026, 1:24 AM (JST, UTC+9).
 
 ### Español
+- **Versión 1.2.0 — Ventana Temporal Personalizada y Rankings en 3 Modos.**
+  - Se incorporó la ventana temporal personalizable `[Desde, Hasta]` (Opción A: escala de color fija en el panel completo para comparabilidad intertemporal; reproducción, zoom de trayectorias, acumulados, KPIs y descarga CSV acotados al tramo) y 3 pestañas de ranking en el panel izquierdo: **Actual** (mes del slider), **Global** (Suma Acumulada para flujos / Media Activa para índices y stocks) y **Máximos** (ranking del valor máximo $M_i$ de cada distrito activo con salto automático al mes pico).
 - **Versión 1.1.0 — Desagregación por Mineral y Etapa Metalúrgica.**
   - Se incorporó el desglose completo en cascada `Categoría → Mineral/Producto → Etapa/Fase` (`Concentración`, `Fundición`, `Refinación`, `Extracción / Directo`) tanto en **Producción Monetaria (`GVP2007_PhD`, USD constantes de 2007)** como en **Producción Física (`kg`)** en los 1,793 distritos (`95` series activas `Mineral × Etapa` en cada familia, con aditividad exacta respecto a `VAL_MON_001_GVP2007_PHD`), junto con los Parquets Float64 descargables por etapa.
 - **Versión 1.0.0 — Primera publicación oficial.**

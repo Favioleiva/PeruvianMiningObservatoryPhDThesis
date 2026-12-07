@@ -1,7 +1,8 @@
 /**
  * High-Performance Temporal Playback Engine (ROADMAP §3.4).
  * Synchronized via requestAnimationFrame with non-accumulating time delta,
- * graceful speed adaptation on modest devices, and strict clean cancellation.
+ * custom [startIndex, endIndex] analysis window support, graceful speed
+ * adaptation on modest devices, and strict clean cancellation.
  */
 
 export class TemporalPlaybackEngine {
@@ -10,6 +11,8 @@ export class TemporalPlaybackEngine {
     this.onStateChange = onStateChange;
 
     this.totalPeriods = 0;
+    this.startIndex = 0;
+    this.endIndex = 0;
     this.currentIndex = 0;
     this.playing = false;
     this.loop = false;
@@ -32,7 +35,22 @@ export class TemporalPlaybackEngine {
   configure(totalPeriods, startIndex = 0) {
     this.cancel();
     this.totalPeriods = Math.max(0, totalPeriods);
-    this.currentIndex = Math.min(Math.max(0, startIndex), Math.max(0, this.totalPeriods - 1));
+    this.startIndex = 0;
+    this.endIndex = Math.max(0, this.totalPeriods - 1);
+    this.currentIndex = Math.min(Math.max(this.startIndex, startIndex), this.endIndex);
+    this._notify();
+  }
+
+  setRange(startIdx, endIdx) {
+    if (!this.totalPeriods) return;
+    this.cancel();
+    const maxI = this.totalPeriods - 1;
+    const s = Math.min(Math.max(0, startIdx | 0), maxI);
+    const e = Math.min(Math.max(s, endIdx | 0), maxI);
+    this.startIndex = s;
+    this.endIndex = e;
+    if (this.currentIndex < s) this.currentIndex = s;
+    if (this.currentIndex > e) this.currentIndex = e;
     this._notify();
   }
 
@@ -49,7 +67,7 @@ export class TemporalPlaybackEngine {
 
   jumpTo(index) {
     if (!this.totalPeriods) return;
-    const clamped = Math.min(Math.max(0, index | 0), this.totalPeriods - 1);
+    const clamped = Math.min(Math.max(this.startIndex, index | 0), this.endIndex);
     this.currentIndex = clamped;
     const ms = this.onFrame(this.currentIndex);
     this._recordRender(ms);
@@ -59,19 +77,19 @@ export class TemporalPlaybackEngine {
   step(delta) {
     if (!this.totalPeriods) return;
     let next = this.currentIndex + delta;
-    if (next < 0) next = this.loop ? this.totalPeriods - 1 : 0;
-    if (next >= this.totalPeriods) next = this.loop ? 0 : this.totalPeriods - 1;
+    if (next < this.startIndex) next = this.loop ? this.endIndex : this.startIndex;
+    if (next > this.endIndex) next = this.loop ? this.startIndex : this.endIndex;
     this.jumpTo(next);
   }
 
   restart() {
-    this.jumpTo(0);
+    this.jumpTo(this.startIndex);
   }
 
   play() {
-    if (this.playing || this.totalPeriods <= 1) return;
-    if (this.currentIndex >= this.totalPeriods - 1) {
-      this.currentIndex = 0;
+    if (this.playing || this.endIndex <= this.startIndex) return;
+    if (this.currentIndex >= this.endIndex) {
+      this.currentIndex = this.startIndex;
     }
     this.playing = true;
     this._lastTs = performance.now();
@@ -116,12 +134,12 @@ export class TemporalPlaybackEngine {
     if (this._accumMs >= targetIntervalMs) {
       this._accumMs -= targetIntervalMs;
       let next = this.currentIndex + 1;
-      if (next >= this.totalPeriods) {
+      if (next > this.endIndex) {
         this.telemetry.loopsCompleted += 1;
         if (this.loop) {
-          next = 0;
+          next = this.startIndex;
         } else {
-          this.currentIndex = this.totalPeriods - 1;
+          this.currentIndex = this.endIndex;
           this.cancel();
           return;
         }
@@ -140,7 +158,6 @@ export class TemporalPlaybackEngine {
   _recordRender(ms) {
     if (typeof ms === "number" && Number.isFinite(ms)) {
       this.telemetry.framesRendered += 1;
-      // Keep rolling window of last 1,000 frame times to guarantee bounded memory
       if (this.telemetry.renderTimesMs.length >= 1000) {
         this.telemetry.renderTimesMs.shift();
       }
@@ -154,6 +171,8 @@ export class TemporalPlaybackEngine {
       loop: this.loop,
       speedObsPerSec: this.speedObsPerSec,
       currentIndex: this.currentIndex,
+      startIndex: this.startIndex,
+      endIndex: this.endIndex,
       totalPeriods: this.totalPeriods,
       activeRaf: this._rafId !== null,
     });

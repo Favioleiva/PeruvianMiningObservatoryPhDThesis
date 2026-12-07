@@ -969,6 +969,67 @@ body { min-height: 100dvh; display: flex; flex-direction: column; overflow-x: hi
   font-style: italic;
 }
 
+/* v1.2.0: 3-Tab Left-Panel Ranking Switcher & Compact [From, To] Window Controls */
+.rank-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: #EEF2F6;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rank-tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.rank-tab:hover { color: var(--text); }
+.rank-tab.active {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.playback-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.playback-range label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.range-select {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 5px;
+  height: 26px;
+  cursor: pointer;
+}
+.range-reset-btn {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
 @media (max-width: 960px) {
   .map-float-current {
     left: 8px;

@@ -59,19 +59,22 @@ export class DistrictDrawer {
     this._isAdditiveDefault = false;
     this._useLogChart = false;
 
-    // Selected district series
+    // Selected district series & custom [rangeStart, rangeEnd] window
     this._seriesVals = null;
     this._seriesStat = null;
+    this.rangeStart = 0;
+    this.rangeEnd = 0;
     this._yMin = 0;
     this._yMax = 1;
 
     this.canvas.addEventListener("click", (e) => {
-      if (!this.payload || this.payload.nPeriods <= 1) return;
+      if (!this.payload || this.rangeEnd <= this.rangeStart) return;
       const rect = this.canvas.getBoundingClientRect();
-      const padL = 44, padR = 10;
+      const isReserveDual = this.districtIdx < 0 && this.payload.variableId === "RES_SIG_013_RESERVE_END";
+      const padL = 44, padR = isReserveDual ? 46 : 10;
       const x = e.clientX - rect.left;
       const ratio = Math.min(Math.max((x - padL) / (rect.width - padL - padR), 0), 1);
-      const idx = Math.round(ratio * (this.payload.nPeriods - 1));
+      const idx = this.rangeStart + Math.round(ratio * (this.rangeEnd - this.rangeStart));
       this.onJumpPeriod(idx);
     });
 
@@ -91,6 +94,8 @@ export class DistrictDrawer {
     this.varMeta = varMeta;
     this.lang = lang;
     this.i18n = i18n;
+    this.rangeStart = 0;
+    this.rangeEnd = Math.max(0, payload.nPeriods - 1);
     this._computeNationalBenchmark();
 
     if (this.districtIdx >= 0 && this.districtInfo) {
@@ -98,6 +103,18 @@ export class DistrictDrawer {
     } else {
       this.showNational(periodIdx);
     }
+  }
+
+  setTimeRange(startIdx, endIdx, activeIdx) {
+    if (!this.payload) return;
+    this.rangeStart = Math.max(0, startIdx | 0);
+    this.rangeEnd = Math.min(this.payload.nPeriods - 1, Math.max(this.rangeStart, endIdx | 0));
+    if (this.districtIdx >= 0 && this._seriesVals) {
+      this._updateDistrictSummaryStats();
+    } else {
+      this._updateNationalSummaryStats();
+    }
+    this.updatePeriod(activeIdx);
   }
 
   _computeNationalBenchmark() {
@@ -213,8 +230,11 @@ export class DistrictDrawer {
   _updateNationalSummaryStats() {
     const srcArr = this._isAdditiveDefault ? this._natTotal : this._natMean;
     if (!srcArr) return;
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const winLen = rEnd - rStart + 1;
     const valid = [];
-    for (let t = 0; t < srcArr.length; t++) {
+    for (let t = rStart; t <= rEnd; t++) {
       if (Number.isFinite(srcArr[t])) valid.push(srcArr[t]);
     }
     if (valid.length > 0) {
@@ -224,13 +244,38 @@ export class DistrictDrawer {
       document.getElementById("drawer-stat-min").textContent = formatNumber(this._yMin, this.lang);
       document.getElementById("drawer-stat-med").textContent = formatNumber(valid[Math.floor(valid.length / 2)], this.lang);
       document.getElementById("drawer-stat-max").textContent = formatNumber(this._yMax, this.lang);
-      document.getElementById("drawer-stat-obs").textContent = `${valid.length} / ${this.payload.nPeriods}`;
+      document.getElementById("drawer-stat-obs").textContent = `${valid.length} / ${winLen}`;
     } else {
       this._yMin = 0; this._yMax = 1;
       document.getElementById("drawer-stat-min").textContent = "—";
       document.getElementById("drawer-stat-med").textContent = "—";
       document.getElementById("drawer-stat-max").textContent = "—";
-      document.getElementById("drawer-stat-obs").textContent = `0 / ${this.payload.nPeriods}`;
+      document.getElementById("drawer-stat-obs").textContent = `0 / ${winLen}`;
+    }
+  }
+
+  _updateDistrictSummaryStats() {
+    if (!this._seriesVals || !this._seriesStat) return;
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const winLen = rEnd - rStart + 1;
+    const valid = [];
+    for (let t = rStart; t <= rEnd; t++) {
+      if ((this._seriesStat[t] === 0 || this._seriesStat[t] === 1) && Number.isFinite(this._seriesVals[t])) {
+        valid.push(this._seriesVals[t]);
+      }
+    }
+    if (valid.length > 0) {
+      valid.sort((a, b) => a - b);
+      document.getElementById("drawer-stat-min").textContent = formatNumber(valid[0], this.lang);
+      document.getElementById("drawer-stat-med").textContent = formatNumber(valid[Math.floor(valid.length / 2)], this.lang);
+      document.getElementById("drawer-stat-max").textContent = formatNumber(valid[valid.length - 1], this.lang);
+      document.getElementById("drawer-stat-obs").textContent = `${valid.length} / ${winLen}`;
+    } else {
+      document.getElementById("drawer-stat-min").textContent = "—";
+      document.getElementById("drawer-stat-med").textContent = "—";
+      document.getElementById("drawer-stat-max").textContent = "—";
+      document.getElementById("drawer-stat-obs").textContent = `0 / ${winLen}`;
     }
   }
 
@@ -251,26 +296,7 @@ export class DistrictDrawer {
     const primary = this._multiSeries[this._multiSeries.length - 1] || extractOne(this.districtIdx);
     this._seriesVals = primary.vals;
     this._seriesStat = primary.stat;
-
-    const valid = [];
-    for (let t = 0; t < nPeriods; t++) {
-      if ((primary.stat[t] === 0 || primary.stat[t] === 1) && Number.isFinite(primary.vals[t])) {
-        valid.push(primary.vals[t]);
-      }
-    }
-
-    if (valid.length > 0) {
-      valid.sort((a, b) => a - b);
-      document.getElementById("drawer-stat-min").textContent = formatNumber(valid[0], this.lang);
-      document.getElementById("drawer-stat-med").textContent = formatNumber(valid[Math.floor(valid.length / 2)], this.lang);
-      document.getElementById("drawer-stat-max").textContent = formatNumber(valid[valid.length - 1], this.lang);
-      document.getElementById("drawer-stat-obs").textContent = `${valid.length} / ${nPeriods}`;
-    } else {
-      document.getElementById("drawer-stat-min").textContent = "—";
-      document.getElementById("drawer-stat-med").textContent = "—";
-      document.getElementById("drawer-stat-max").textContent = "—";
-      document.getElementById("drawer-stat-obs").textContent = `0 / ${nPeriods}`;
-    }
+    this._updateDistrictSummaryStats();
   }
 
   updatePeriod(periodIdx) {
@@ -382,27 +408,31 @@ export class DistrictDrawer {
 
     const n = this.payload.nPeriods;
     if (n === 0) return;
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const spanN = Math.max(1, rEnd - rStart);
+    const barW = Math.max(cw / (rEnd - rStart + 1) + 1, 1);
 
-    // Regime background shading
+    // Regime background shading (scoped to [rStart, rEnd])
     const regimes = this.payload.regimeCodes;
-    for (let t = 0; t < n; t++) {
+    for (let t = rStart; t <= rEnd; t++) {
       const r = regimes[t];
       if (r === 1 || r === 2) {
         ctx.fillStyle = "rgba(254, 243, 199, 0.55)";
-        ctx.fillRect(padL + (n > 1 ? (t / (n - 1)) * cw : 0), padT, Math.max(cw / n + 1, 1), ch);
+        ctx.fillRect(padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : 0), padT, barW, ch);
       } else if (r === 3) {
         ctx.fillStyle = "rgba(237, 233, 254, 0.55)";
-        ctx.fillRect(padL + (n > 1 ? (t / (n - 1)) * cw : 0), padT, Math.max(cw / n + 1, 1), ch);
+        ctx.fillRect(padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : 0), padT, barW, ch);
       }
     }
 
-    // Joint Y-axis range (with log1p compression ONLY for non-B3 raw level indicators)
+    // Joint Y-axis range (with log1p compression ONLY for non-B3 raw level indicators, scoped to [rStart, rEnd])
     const useLog = this._useLogChart;
     const yXf = (v) => (useLog ? Math.log1p(Math.max(0, v)) : v);
     let yLoRaw = Infinity, yHiRaw = -Infinity;
     let yLo = Infinity, yHi = -Infinity;
     const scanArr = (arr, statArr = null) => {
-      for (let t = 0; t < n; t++) {
+      for (let t = rStart; t <= rEnd; t++) {
         if (statArr && statArr[t] !== 0 && statArr[t] !== 1) continue;
         const v = arr[t];
         if (Number.isFinite(v)) {
@@ -445,11 +475,11 @@ export class DistrictDrawer {
       if (dashed) ctx.setLineDash([4, 3]);
       ctx.beginPath();
       let down = false;
-      for (let t = 0; t < n; t++) {
+      for (let t = rStart; t <= rEnd; t++) {
         if (statArr && statArr[t] !== 0 && statArr[t] !== 1) { down = false; continue; }
         const v = arr[t];
         if (Number.isFinite(v)) {
-          const x = padL + (n > 1 ? (t / (n - 1)) * cw : cw / 2);
+          const x = padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : cw / 2);
           const y = padT + ch - ((yXf(v) - yLo) / (yHi - yLo)) * ch;
           if (!down) { ctx.moveTo(x, y); down = true; } else ctx.lineTo(x, y);
         } else {
@@ -468,9 +498,9 @@ export class DistrictDrawer {
     } else if (isReserveDual) {
       drawCurve(this._natMedian, "#5B7C99", 1.5, true);
       drawCurve(this._natMean, "#27313D", 1.8, false);
-      // Right Y-axis: National Total Economic Mineral Reserves (linear USD 2007)
+      // Right Y-axis: National Total Economic Mineral Reserves (linear USD 2007, scoped to [rStart, rEnd])
       let rLo = Infinity, rHi = -Infinity;
-      for (let t = 0; t < n; t++) {
+      for (let t = rStart; t <= rEnd; t++) {
         const rv = this._natTotal[t];
         if (Number.isFinite(rv)) {
           if (rv < rLo) rLo = rv;
@@ -484,10 +514,10 @@ export class DistrictDrawer {
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       let rDown = false;
-      for (let t = 0; t < n; t++) {
+      for (let t = rStart; t <= rEnd; t++) {
         const rv = this._natTotal[t];
         if (Number.isFinite(rv)) {
-          const x = padL + (n > 1 ? (t / (n - 1)) * cw : cw / 2);
+          const x = padL + (rEnd > rStart ? ((t - rStart) / spanN) * cw : cw / 2);
           const y = padT + ch - ((rv - rLo) / (rHi - rLo)) * ch;
           if (!rDown) { ctx.moveTo(x, y); rDown = true; } else ctx.lineTo(x, y);
         } else { rDown = false; }
@@ -513,12 +543,13 @@ export class DistrictDrawer {
     ctx.fillText(formatNumber(yHiRaw, this.lang), padL - 4, padT + 8);
     ctx.fillText(formatNumber(yLoRaw, this.lang), padL - 4, padT + ch);
     ctx.textAlign = "left";
-    ctx.fillText(this.payload.periods[0], padL, h - 5);
+    ctx.fillText(this.payload.periods[rStart], padL, h - 5);
     ctx.textAlign = "right";
-    ctx.fillText(this.payload.periods[n - 1], w - padR, h - 5);
+    ctx.fillText(this.payload.periods[rEnd], w - padR, h - 5);
 
-    // Synchronized red playhead
-    const px = padL + (n > 1 ? (activeIdx / (n - 1)) * cw : cw / 2);
+    // Synchronized red playhead (clamped to [rStart, rEnd])
+    const clampedIdx = Math.min(Math.max(activeIdx, rStart), rEnd);
+    const px = padL + (rEnd > rStart ? ((clampedIdx - rStart) / spanN) * cw : cw / 2);
     ctx.strokeStyle = "#C8102E";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -541,26 +572,30 @@ export class DistrictDrawer {
   downloadCsv() {
     if (!this.payload) return;
     const vid = this.payload.variableId;
+    const rStart = this.rangeStart;
+    const rEnd = this.rangeEnd;
+    const isWindowed = rStart > 0 || rEnd < this.payload.nPeriods - 1;
+    const rangeTag = isWindowed ? `_${this.payload.periods[rStart]}_${this.payload.periods[rEnd]}` : "";
     let rows, fname;
     if (this.districtIdx >= 0 && this._seriesVals) {
       const d = this.districtInfo;
       rows = ["ubigeo_1993,department,province,district,variable_id,period,district_value,national_active_mean,national_active_median,statistical_status_code,methodological_regime_code"];
-      for (let t = 0; t < this.payload.nPeriods; t++) {
+      for (let t = rStart; t <= rEnd; t++) {
         const st = this._seriesStat[t];
         const v = (st === 0 || st === 1) && Number.isFinite(this._seriesVals[t]) ? this._seriesVals[t] : "";
         const nm = Number.isFinite(this._natMean[t]) ? this._natMean[t] : "";
         const nmd = Number.isFinite(this._natMedian[t]) ? this._natMedian[t] : "";
         rows.push(`${d.u},"${d.dep}","${d.prov}","${d.dist}",${vid},${this.payload.periods[t]},${v},${nm},${nmd},${st},${this.payload.regimeCodes[t]}`);
       }
-      fname = `PMO_${d.u}_vs_National_${vid}.csv`;
+      fname = `PMO_${d.u}_vs_National_${vid}${rangeTag}.csv`;
     } else {
       rows = ["scope,variable_id,period,national_active_mean,national_active_median,active_districts_count,methodological_regime_code"];
-      for (let t = 0; t < this.payload.nPeriods; t++) {
+      for (let t = rStart; t <= rEnd; t++) {
         const nm = Number.isFinite(this._natMean[t]) ? this._natMean[t] : "";
         const nmd = Number.isFinite(this._natMedian[t]) ? this._natMedian[t] : "";
         rows.push(`PERU_NATIONAL_ACTIVE,${vid},${this.payload.periods[t]},${nm},${nmd},${this._natActiveCount[t]},${this.payload.regimeCodes[t]}`);
       }
-      fname = `PMO_National_Benchmark_${vid}.csv`;
+      fname = `PMO_National_Benchmark_${vid}${rangeTag}.csv`;
     }
     const blob = new Blob([rows.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
