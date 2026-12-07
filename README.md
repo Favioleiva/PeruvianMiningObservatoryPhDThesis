@@ -29,5 +29,12 @@ Specific citation: `(Leiva, 2026, Chapter 2)`.
 - **Local:** Serve the repository root with any static HTTP server (e.g., `python -m http.server 8080`).
 - **Vercel:** Import this repository directly in Vercel as a static site (root directory `.`, no build command required; `vercel.json` is preconfigured).
 
-## Release History
-- **`v1.0.0`** — Initial public launch of the Peruvian Mining Observatory.
+## Version History / Versiones
+
+### English
+- **Version 1.0.0 — First official release.**
+- **Published on Vercel:** December 8, 2026, 1:24 AM (JST, UTC+9).
+
+### Español
+- **Versión 1.0.0 — Primera publicación oficial.**
+- **Publicado en Vercel:** 8 de diciembre de 2026, 01:24 a. m. (JST, UTC+9).

@@ -4,7 +4,7 @@
  * High-Performance Temporal Playback (ROADMAP §3.4) + Bilingual ES/EN Metadata.
  */
 
-import { I18N, APA_CITATION_PLAIN } from "./i18n.js?v=17";
+import { I18N, APA_CITATION_PLAIN } from "./i18n.js?v=18";
 import { ObservatoryDataLoader } from "./dataLoader.js?v=4";
 import { MapCanvasEngine, RAMP_CSS_GRADIENT, getStructuralFloorCutoff } from "./mapEngine.js?v=11";
 import { TemporalPlaybackEngine } from "./playbackEngine.js?v=6";
