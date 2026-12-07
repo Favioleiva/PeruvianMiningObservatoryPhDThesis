@@ -18,7 +18,7 @@
           <span class="author-name">Favio Leiva</span>
           <span class="author-sep" aria-hidden="true">·</span>
           <span class="powered-badge">Powered by Gemini 4 Neon via Antigravity</span>
-          <span class="version-pill" id="header-version-pill" title="Observatory Release Version">v1.0.0</span>
+          <span class="version-pill" id="header-version-pill" title="Observatory Release Version">v1.1.0</span>
         </div>
         <h1 class="brand-title" id="ui-brand-title">Peruvian Mining Observatory</h1>
         <div class="brand-sub" id="ui-brand-sub">1,793 Harmonized Districts (1993) · Monthly Space-Time Atlas</div>
@@ -40,7 +40,7 @@
   <section class="filter-ribbon" aria-label="Indicator and Territorial Controls">
     <div class="ribbon-row">
       <div class="ribbon-field ribbon-search">
-        <label for="indicator-search" data-i18n="search_label">Search 158 Public Indicators</label>
+        <label for="indicator-search" data-i18n="search_label">Search 308 Public Indicators</label>
         <input type="search" id="indicator-search" class="text-input" autocomplete="off" placeholder="Search B3, gold, copper, employment..." />
         <div id="search-results" class="search-results hidden" role="listbox"></div>
       </div>
@@ -367,6 +367,13 @@
           <ul class="release-list">
             <li>
               <div class="release-head">
+                <span class="version-pill">v1.1.0</span>
+                <strong data-i18n="release_v11_title">Version 1.1.0 — Mineral × Metallurgical Stage Disaggregation.</strong>
+              </div>
+              <p class="muted-small" data-i18n="release_v11_desc">Added full cascading Category → Mineral/Product → Stage/Phase (Concentration, Smelting, Refining, Extraction) disaggregation for both Monetary (GVP2007_PhD, 2007 USD) and Physical (kg) Mining Production across all 1,793 districts, plus downloadable by-stage Float64 Parquets.</p>
+            </li>
+            <li>
+              <div class="release-head">
                 <span class="version-pill">v1.0.0</span>
                 <strong data-i18n="release_v1_title">Version 1.0.0 — First official release.</strong>
               </div>
@@ -379,6 +386,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=28"></script>
+  <script type="module" src="js/app.js?v=29"></script>
 </body>
 </html>

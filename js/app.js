@@ -4,13 +4,13 @@
  * High-Performance Temporal Playback (ROADMAP §3.4) + Bilingual ES/EN Metadata.
  */
 
-import { I18N, APA_CITATION_PLAIN } from "./i18n.js?v=18";
+import { I18N, APA_CITATION_PLAIN } from "./i18n.js?v=19";
 import { ObservatoryDataLoader } from "./dataLoader.js?v=4";
 import { MapCanvasEngine, RAMP_CSS_GRADIENT, getStructuralFloorCutoff } from "./mapEngine.js?v=11";
 import { TemporalPlaybackEngine } from "./playbackEngine.js?v=6";
 import { DistrictDrawer, formatNumber } from "./districtDrawer.js?v=12";
 import { AnalyticsPanel, MULTI_PALETTE } from "./analyticsPanel.js?v=16";
-import { ReferencePriceModal, populateDownloadsModal } from "./priceTableModal.js?v=9";
+import { ReferencePriceModal, populateDownloadsModal } from "./priceTableModal.js?v=10";
 import { exportMapPng } from "./exportPng.js?v=7";
 
 const DEFAULT_INDICATOR = "IND_B3_001";
@@ -447,7 +447,15 @@ class ObservatoryApp {
     const genGroup = document.getElementById("generic-indicator-group");
 
     famSel.value = target[famKey];
-    const cats = [...new Set(this.selectableVars.filter((v) => v[famKey] === target[famKey]).map((v) => v[catKey]))];
+    const catOrder = [
+      "All Mining (Aggregate)", "Toda la Minería (Agregado)",
+      "Metallic", "Metálica",
+      "Non-Metallic", "No Metálica",
+      "Coal", "Carbón",
+    ];
+    const catRank = (c) => { const i = catOrder.indexOf(c); return i >= 0 ? i : 999; };
+    const cats = [...new Set(this.selectableVars.filter((v) => v[famKey] === target[famKey]).map((v) => v[catKey]))]
+      .sort((a, b) => (catRank(a) - catRank(b)) || a.localeCompare(b));
     catSel.innerHTML = cats.map((c) => `<option value="${c}">${c}</option>`).join("");
     catSel.value = target[catKey];
 
@@ -455,20 +463,37 @@ class ObservatoryApp {
     indSel.innerHTML = inds.map((v) => `<option value="${v.variable_id}">${v[nameKey]}</option>`).join("");
     indSel.value = target.variable_id;
 
-    // Context-sensitive Mineral/Product & Process/Form cascading filters for Physical Mining Production
-    if (target.ui_family_en === "Physical Mining Production") {
+    // Context-sensitive Mineral/Product -> Stage/Phase cascading filters for BOTH Monetary & Physical Production
+    const useCascade = target.ui_family_en === "Physical Mining Production" || target.ui_family_en === "Monetary Mining Production";
+    if (useCascade) {
       prodGroup.classList.remove("hidden");
       genGroup.classList.add("hidden");
       const minSel = document.getElementById("select-mineral");
       const procSel = document.getElementById("select-process");
-      const parsed = inds.map((v) => ({ v, ...this._parseMineralProcess(v) }));
+      const parsed = inds.map((v) => {
+        const mp = this._parseMineralProcess(v);
+        const stLabel = this.lang === "es" ? (v.stage_es || mp.process) : (v.stage_en || mp.process);
+        return { v, mineral: mp.mineral, stageLabel: stLabel };
+      });
       const targetMP = this._parseMineralProcess(target);
-      const minerals = [...new Set(parsed.map((x) => x.mineral))].sort();
+      const isAllMin = (m) => m.startsWith("All ");
+      const minerals = [...new Set(parsed.map((x) => x.mineral))]
+        .sort((a, b) => (isAllMin(a) ? -1 : isAllMin(b) ? 1 : a.localeCompare(b)));
       minSel.innerHTML = minerals.map((m) => `<option value="${m}">${m}</option>`).join("");
       minSel.value = targetMP.mineral;
 
-      const procs = parsed.filter((x) => x.mineral === targetMP.mineral);
-      procSel.innerHTML = procs.map((x) => `<option value="${x.v.variable_id}">${x.process}</option>`).join("");
+      const stOrder = [
+        "All Stages (Total)", "Todas las Etapas (Total)",
+        "Concentration", "Concentración",
+        "Smelting", "Fundición",
+        "Refining", "Refinación",
+        "Extraction / Direct", "Extracción / Directo",
+      ];
+      const stRank = (s) => { const i = stOrder.indexOf(s); return i >= 0 ? i : 999; };
+      const procs = parsed
+        .filter((x) => x.mineral === targetMP.mineral)
+        .sort((a, b) => (stRank(a.stageLabel) - stRank(b.stageLabel)) || a.stageLabel.localeCompare(b.stageLabel));
+      procSel.innerHTML = procs.map((x) => `<option value="${x.v.variable_id}">${x.stageLabel}</option>`).join("");
       procSel.value = target.variable_id;
     } else {
       prodGroup.classList.add("hidden");

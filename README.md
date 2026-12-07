@@ -1,4 +1,4 @@
-# Peruvian Mining Observatory | Observatorio Minero del Perú (`v1.0.0`)
+# Peruvian Mining Observatory | Observatorio Minero del Perú (`v1.1.0`)
 
 **Author:** Favio Leiva (Nagoya University)  
 **Powered by:** Gemini 4 Neon via Antigravity
@@ -32,9 +32,13 @@ Specific citation: `(Leiva, 2026, Chapter 2)`.
 ## Version History / Versiones
 
 ### English
+- **Version 1.1.0 — Mineral × Metallurgical Stage Disaggregation.**
+  - Added full cascading `Category → Mineral/Product → Stage/Phase` (`Concentration`, `Smelting`, `Refining`, `Extraction / Direct`) disaggregation for both **Monetary (`GVP2007_PhD`, constant 2007 USD)** and **Physical (`kg`)** Mining Production across all 1,793 districts (`95` active `Mineral × Stage` series each, exact additivity to `VAL_MON_001_GVP2007_PHD`), plus downloadable by-stage Float64 Parquets.
 - **Version 1.0.0 — First official release.**
-- **Published on Vercel:** December 8, 2026, 1:24 AM (JST, UTC+9).
+  - **Published on Vercel:** December 8, 2026, 1:24 AM (JST, UTC+9).
 
 ### Español
+- **Versión 1.1.0 — Desagregación por Mineral y Etapa Metalúrgica.**
+  - Se incorporó el desglose completo en cascada `Categoría → Mineral/Producto → Etapa/Fase` (`Concentración`, `Fundición`, `Refinación`, `Extracción / Directo`) tanto en **Producción Monetaria (`GVP2007_PhD`, USD constantes de 2007)** como en **Producción Física (`kg`)** en los 1,793 distritos (`95` series activas `Mineral × Etapa` en cada familia, con aditividad exacta respecto a `VAL_MON_001_GVP2007_PHD`), junto con los Parquets Float64 descargables por etapa.
 - **Versión 1.0.0 — Primera publicación oficial.**
-- **Publicado en Vercel:** 8 de diciembre de 2026, 01:24 a. m. (JST, UTC+9).
+  - **Publicado en Vercel:** 8 de diciembre de 2026, 01:24 a. m. (JST, UTC+9).
