@@ -213,25 +213,49 @@ class ObservatoryApp {
     this._updateLegend();
     this._buildRegimeTrack(payload.regimeCodes);
 
-    // Default start period: latest canonical thesis month for B3 (2024-12), or last period
-    let startIdx = payload.nPeriods - 1;
+    // Default time window: for Mining Production (Physical & Monetary), default to consolidated
+    // full-year administrative window 1994-01 to 2024-12 (1993 & Q1 2025 remain accessible via Full / From-To).
+    const varMeta = this.loader.varById.get(variableId);
+    const isProdFam = varMeta && (
+      varMeta.ui_family_en === "Physical Mining Production" ||
+      varMeta.ui_family_en === "Monetary Mining Production"
+    );
+    let winStart = 0;
+    let winEnd = Math.max(0, payload.nPeriods - 1);
+    if (isProdFam) {
+      const i1994 = payload.periods.indexOf("1994-01");
+      const i2024 = payload.periods.indexOf("2024-12");
+      if (i1994 >= 0) winStart = i1994;
+      if (i2024 >= winStart) winEnd = i2024;
+    }
+
+    // Default start period: latest canonical thesis month for B3 (2024-12), or window end
+    let startIdx = winEnd;
     if (variableId === "IND_B3_001") {
       const idx2024 = payload.periods.indexOf("2024-12");
       if (idx2024 >= 0) startIdx = idx2024;
     }
 
     const slider = document.getElementById("time-slider");
-    slider.min = "0";
-    slider.max = String(Math.max(0, payload.nPeriods - 1));
+    slider.min = String(winStart);
+    slider.max = String(winEnd);
     slider.value = String(startIdx);
-    document.getElementById("slider-min-label").textContent = payload.periods[0] || "—";
-    document.getElementById("slider-max-label").textContent = payload.periods[payload.nPeriods - 1] || "—";
+    document.getElementById("slider-min-label").textContent = payload.periods[winStart] || "—";
+    document.getElementById("slider-max-label").textContent = payload.periods[winEnd] || "—";
+    this._buildRegimeTrack(payload.regimeCodes.slice(winStart, winEnd + 1));
 
     // Populate [From, To] window selectors for this indicator
-    this._populateTimeRangeSelectors(payload.periods, 0, Math.max(0, payload.nPeriods - 1));
+    this._populateTimeRangeSelectors(payload.periods, winStart, winEnd);
 
     this.playback.configure(payload.nPeriods, startIdx);
-    this.drawer.setIndicator(payload, this.loader.varById.get(variableId), startIdx, this.lang, I18N[this.lang]);
+    if (winStart > 0 || winEnd < payload.nPeriods - 1) {
+      this.playback.setRange(winStart, winEnd);
+      this.analytics.setTimeRange(winStart, winEnd);
+    }
+    this.drawer.setIndicator(payload, varMeta, startIdx, this.lang, I18N[this.lang]);
+    if (winStart > 0 || winEnd < payload.nPeriods - 1) {
+      this.drawer.setTimeRange(winStart, winEnd, startIdx);
+    }
     this._renderTemporalFrame(startIdx);
 
     this._syncHierarchyDropdowns(variableId);
