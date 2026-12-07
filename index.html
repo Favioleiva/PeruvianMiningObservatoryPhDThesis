@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peruvian Mining Observatory | Observatorio Minero del Perú</title>
+  <meta name="description" content="Interactive bilingual district-level geospatial platform for Peruvian mining activity (1,793 districts, 1993–2025). Foundation: Leiva (forthcoming, Chapter 2)." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 30,16 16,30 2,16' fill='%23C8102E'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=19" />
+</head>
+<body>
+  <!-- Header: Favio Leiva Author Credit First + Peruvian Census Observatory Editorial Identity -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">◆</div>
+      <div>
+        <div class="author-topbar">
+          <span class="author-name">Favio Leiva</span>
+          <span class="author-sep" aria-hidden="true">·</span>
+          <span class="powered-badge">Powered by Gemini 4 Neon via Antigravity</span>
+          <span class="version-pill" id="header-version-pill" title="Observatory Release Version">v1.0.0</span>
+        </div>
+        <h1 class="brand-title" id="ui-brand-title">Peruvian Mining Observatory</h1>
+        <div class="brand-sub" id="ui-brand-sub">1,793 Harmonized Districts (1993) · Monthly Space-Time Atlas</div>
+      </div>
+    </div>
+
+    <nav class="header-nav" aria-label="Primary Navigation">
+      <button type="button" class="nav-btn" id="btn-open-prices" data-i18n="nav_prices">Reference Prices</button>
+      <button type="button" class="nav-btn" id="btn-open-downloads" data-i18n="nav_downloads">Downloads</button>
+      <button type="button" class="nav-btn" id="btn-open-about" data-i18n="nav_about">About &amp; Cite</button>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" id="btn-lang-en" aria-pressed="true">EN</button>
+        <button type="button" id="btn-lang-es" aria-pressed="false">ES</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Compact Top Filter Ribbon (Indicators + Territorial Scope) -->
+  <section class="filter-ribbon" aria-label="Indicator and Territorial Controls">
+    <div class="ribbon-row">
+      <div class="ribbon-field ribbon-search">
+        <label for="indicator-search" data-i18n="search_label">Search 158 Public Indicators</label>
+        <input type="search" id="indicator-search" class="text-input" autocomplete="off" placeholder="Search B3, gold, copper, employment..." />
+        <div id="search-results" class="search-results hidden" role="listbox"></div>
+      </div>
+
+      <div class="ribbon-field">
+        <label for="select-family" data-i18n="family_label">Thematic Family</label>
+        <select id="select-family" class="select-input"></select>
+      </div>
+
+      <div class="ribbon-field">
+        <label for="select-category" data-i18n="category_label">Category</label>
+        <select id="select-category" class="select-input"></select>
+      </div>
+
+      <div id="prod-filter-group" class="ribbon-prod-group hidden">
+        <div class="ribbon-field">
+          <label for="select-mineral" data-i18n="mineral_label">Mineral / Product</label>
+          <select id="select-mineral" class="select-input"></select>
+        </div>
+        <div class="ribbon-field">
+          <label for="select-process" data-i18n="process_label">Process / Form</label>
+          <select id="select-process" class="select-input"></select>
+        </div>
+      </div>
+
+      <div id="generic-indicator-group" class="ribbon-field ribbon-ind-wide">
+        <label for="select-indicator" data-i18n="indicator_label">Indicator</label>
+        <select id="select-indicator" class="select-input"></select>
+      </div>
+
+      <div class="ribbon-divider" aria-hidden="true"></div>
+
+      <div class="ribbon-field">
+        <label for="select-dept" data-i18n="dept_label">Department</label>
+        <select id="select-dept" class="select-input"></select>
+      </div>
+
+      <div class="ribbon-field">
+        <label for="select-prov" data-i18n="prov_label">Province</label>
+        <select id="select-prov" class="select-input"></select>
+      </div>
+
+      <div class="ribbon-field ribbon-dist-picker">
+        <label for="district-search" data-i18n="geo_filter_title">Compare Districts (up to 10)</label>
+        <div class="district-picker-wrap">
+          <input type="search" id="district-search" class="text-input" autocomplete="off" placeholder="Add district..." />
+          <div id="district-search-results" class="search-results hidden" role="listbox"></div>
+        </div>
+      </div>
+
+      <div class="ribbon-quick-actions">
+        <button type="button" class="mini-btn" id="btn-focus-sel" data-i18n="btn_focus_sel">Focus</button>
+        <button type="button" class="mini-btn" id="btn-clear-sel" data-i18n="btn_clear_sel">Clear</button>
+      </div>
+    </div>
+    <div id="selected-chips" class="selected-chips" aria-label="Selected Districts"></div>
+  </section>
+
+  <!-- Main Above-the-Fold 3-Column Stage: Left Rankings | Center Map + Playback | Right Trajectory + Distribution -->
+  <main class="workspace">
+    <!-- Left Column: Full-Width Legible Top 10 & Bottom 10 Rankings -->
+    <aside class="sidebar rankings-sidebar" id="analytics-band" aria-label="Territorial Rankings">
+      <div class="sidebar-header-mobile">
+        <span data-i18n="analytics_title">Territorial Rankings</span>
+        <button type="button" class="icon-btn" id="btn-toggle-sidebar" aria-expanded="true">☰</button>
+      </div>
+
+      <div class="sidebar-body" id="sidebar-body">
+        <section class="rank-card">
+          <div class="rank-card-head">
+            <h3 data-i18n="rank_top10">Top 10 Highest</h3>
+            <span class="badge badge-accent" id="top10-count">0</span>
+          </div>
+          <ol id="rank-top-list" class="rank-list"></ol>
+        </section>
+
+        <section class="rank-card">
+          <div class="rank-card-head">
+            <h3 data-i18n="rank_bot10">Bottom 10 Lowest</h3>
+            <span class="badge badge-neutral" id="bot10-count">0</span>
+          </div>
+          <ol id="rank-bottom-list" class="rank-list"></ol>
+        </section>
+
+        <p class="ranking-rule-note ranking-footnote" id="ranking-rule-note">—</p>
+      </div>
+    </aside>
+
+    <!-- Center Map Stage (Full-Height Single-Load 1,793-District HTML5 Canvas 2D) -->
+    <section class="map-stage" aria-label="Interactive Choropleth Map">
+      <div class="map-container" id="map-container">
+        <canvas id="map-canvas" aria-label="Peru 1,793 Districts Map"></canvas>
+
+        <!-- Loading Overlay (only during initial geometry load or on-demand indicator fetch) -->
+        <div id="map-loading" class="map-loading">
+          <div class="spinner"></div>
+          <span id="map-loading-text">Loading 1,793 districts...</span>
+        </div>
+
+        <!-- Floating Map Toolbar (Horizontal Top-Right to free space below for KPIs) -->
+        <div class="map-toolbar map-toolbar-row" role="toolbar" aria-label="Map Controls">
+          <button type="button" class="tool-btn" id="btn-zoom-in" title="Zoom In">+</button>
+          <button type="button" class="tool-btn" id="btn-zoom-out" title="Zoom Out">−</button>
+          <button type="button" class="tool-btn tool-btn-wide" id="btn-map-focus" data-i18n="btn_focus_sel" disabled>Focus</button>
+          <button type="button" class="tool-btn tool-btn-wide" id="btn-zoom-reset" data-i18n="btn_reset_map">Reset</button>
+          <button type="button" class="tool-btn tool-btn-wide" id="btn-map-clean" data-i18n="btn_clean_map" disabled>Clean</button>
+          <button type="button" class="tool-btn tool-btn-wide" id="btn-export-png" data-i18n="btn_png">PNG</button>
+        </div>
+
+        <!-- Floating Current Metric Box (Bottom-Left over Pacific Ocean, consistent with Observatory design) -->
+        <div class="drawer-current-box map-float-current" id="map-current-box" aria-label="Current Period Summary">
+          <div class="drawer-metric-label" id="drawer-period-label">—</div>
+          <div class="drawer-metric-value" id="drawer-current-val">—</div>
+          <div class="drawer-compare-line" id="drawer-compare-line"></div>
+          <div class="drawer-badges">
+            <span id="drawer-status-badge" class="badge badge-neutral">—</span>
+            <span id="drawer-regime-badge" class="regime-badge regime-0">—</span>
+          </div>
+        </div>
+
+        <!-- Floating Summary KPIs Box (Top-Right below controls, in empty NE map space) -->
+        <div class="map-float-kpis" id="map-kpis-box" aria-label="Series and Cross-Sectional KPIs">
+          <div class="map-kpi-group-title" data-i18n="kpi_series_title">Series Summary</div>
+          <dl class="drawer-stats-grid map-kpi-grid">
+            <div><dt data-i18n="stat_min">Min</dt><dd id="drawer-stat-min">—</dd></div>
+            <div><dt data-i18n="stat_median">Median</dt><dd id="drawer-stat-med">—</dd></div>
+            <div><dt data-i18n="stat_max">Max</dt><dd id="drawer-stat-max">—</dd></div>
+            <div><dt data-i18n="stat_obs">Valid obs.</dt><dd id="drawer-stat-obs">—</dd></div>
+          </dl>
+          <div class="map-kpi-group-title" data-i18n="kpi_cross_title">Cross-Section (1,793)</div>
+          <div class="summary-strip summary-strip-map" aria-label="Cross-Sectional Summary">
+            <div><span data-i18n="stat_eligible">Eligible</span><strong id="stat-eligible">—</strong></div>
+            <div><span data-i18n="stat_zero">Zero/Floor</span><strong id="stat-zero">—</strong></div>
+            <div><span data-i18n="stat_missing">Missing</span><strong id="stat-missing">—</strong></div>
+            <div><span data-i18n="stat_mean">Mean</span><strong id="stat-mean">—</strong></div>
+            <div><span data-i18n="stat_med_short">Median</span><strong id="stat-median">—</strong></div>
+          </div>
+        </div>
+
+        <!-- Floating Hover Tooltip -->
+        <div id="map-tooltip" class="map-tooltip hidden" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Horizontal Bottom Legend Bar (Never overlaps map polygons) -->
+      <div class="map-legend-bar" id="map-legend" aria-label="Map Legend">
+        <div class="legend-bar-left">
+          <span class="legend-title" id="legend-title">B3 Mining Activity Index</span>
+          <div class="legend-ramp-wrap">
+            <div class="legend-ramp" id="legend-ramp"></div>
+            <div class="legend-ticks" id="legend-ticks"></div>
+          </div>
+        </div>
+        <div class="legend-states" id="legend-states">
+          <span class="state-chip"><i class="swatch swatch-zero"></i><span data-i18n="st_zero">Zero</span></span>
+          <span class="state-chip"><i class="swatch swatch-missing"></i><span data-i18n="st_missing">Missing</span></span>
+          <span class="state-chip"><i class="swatch swatch-unid"></i><span data-i18n="st_unid">Unidentified</span></span>
+        </div>
+      </div>
+
+      <!-- High-Performance Temporal Playback Dock (ROADMAP §3.4) -->
+      <div class="playback-dock" id="playback-dock" aria-label="Temporal Playback Controls">
+        <div class="playback-top">
+          <div class="playback-buttons">
+            <button type="button" class="pb-btn" id="btn-pb-restart" title="Restart" aria-label="Restart">⏮</button>
+            <button type="button" class="pb-btn" id="btn-pb-prev" title="Previous" aria-label="Previous">◀</button>
+            <button type="button" class="pb-btn pb-btn-primary" id="btn-pb-play" title="Play / Pause" aria-label="Play or Pause">▶</button>
+            <button type="button" class="pb-btn" id="btn-pb-next" title="Next" aria-label="Next">▶|</button>
+            <button type="button" class="pb-btn" id="btn-pb-loop" aria-pressed="false" title="Loop" aria-label="Loop">↻</button>
+          </div>
+
+          <div class="period-display">
+            <span id="current-period-label" class="period-value">—</span>
+            <span id="current-regime-badge" class="regime-badge regime-0">—</span>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <span id="slider-min-label" class="slider-bound">—</span>
+          <div class="slider-wrap">
+            <div id="slider-regime-track" class="slider-regime-track" aria-hidden="true"></div>
+            <input type="range" id="time-slider" min="0" max="0" value="0" step="1" aria-label="Temporal Period Slider" />
+          </div>
+          <span id="slider-max-label" class="slider-bound">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Always-Open Panel: Both Charts Visible Above the Fold in One View -->
+    <aside class="district-drawer" id="district-drawer" aria-label="National and District Time-Series Inspector">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-ubigeo" id="drawer-ubigeo">PERÚ · 1,793 DISTRICTS</div>
+          <h2 class="drawer-title" id="drawer-district">National Benchmark</h2>
+          <div class="drawer-sub" id="drawer-admin">Active-District Mean &amp; Median</div>
+        </div>
+        <button type="button" class="icon-btn hidden" id="btn-close-drawer" title="Return to National View" aria-label="Return to National View">✕</button>
+      </div>
+
+      <div class="drawer-chart-section">
+        <div class="drawer-chart-head">
+          <div class="section-label" data-i18n="drawer_series_title">Historical Trajectory (Click to jump)</div>
+          <div class="drawer-chart-legend" id="drawer-chart-legend"></div>
+        </div>
+        <canvas id="district-chart-canvas" width="350" height="145"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-card-head">
+          <h3 data-i18n="chart_dist_title">Cross-Sectional Distribution (Eligible)</h3>
+        </div>
+        <canvas id="chart-distribution" width="360" height="118"></canvas>
+      </div>
+
+      <div class="chart-card national-below-card">
+        <div class="chart-card-head">
+          <h3 data-i18n="chart_nat_title">National Historical Trajectory</h3>
+          <span class="badge badge-neutral" id="national-mode-badge">—</span>
+        </div>
+        <canvas id="chart-national" width="360" height="118"></canvas>
+        <canvas id="chart-territorial" class="hidden" width="10" height="10"></canvas>
+      </div>
+
+      <div class="drawer-actions">
+        <button type="button" class="action-btn-primary" id="btn-download-district-csv" data-i18n="btn_district_csv">Download Series CSV</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Below-the-Fold Scientific Definitions & Methodology (Full-Width, Scrollable, Uncluttered) -->
+  <section class="below-fold-section" aria-label="Scientific Definitions and Methodology">
+    <div class="below-fold-grid below-fold-single">
+      <section class="control-card meta-card meta-card-wide" id="indicator-meta-card">
+        <div class="meta-header">
+          <h2 id="meta-name" class="meta-title">—</h2>
+          <span id="meta-nature-badge" class="badge badge-neutral">—</span>
+        </div>
+        <p id="meta-definition" class="meta-def">—</p>
+        <dl class="meta-grid meta-grid-4">
+          <div><dt data-i18n="meta_unit">Unit</dt><dd id="meta-unit">—</dd></div>
+          <div><dt data-i18n="meta_coverage">Coverage</dt><dd id="meta-coverage">—</dd></div>
+          <div><dt data-i18n="meta_districts">Districts w/ data</dt><dd id="meta-districts">—</dd></div>
+          <div><dt data-i18n="meta_source">Source</dt><dd id="meta-source">—</dd></div>
+        </dl>
+        <div class="meta-details-body meta-details-open">
+          <p><strong data-i18n="meta_method">Methodology:</strong> <span id="meta-method">—</span></p>
+          <p><strong data-i18n="meta_agg">Aggregation:</strong> <span id="meta-agg">—</span></p>
+          <p><strong data-i18n="meta_limits">Limitations:</strong> <span id="meta-limits">—</span></p>
+          <p><strong data-i18n="meta_ref">Reference:</strong> <span id="meta-ref">—</span></p>
+        </div>
+        <p class="reserves-asterisk-note" data-i18n="reserves_asterisk_note">* Note on Economic Mineral Reserves: These model-estimated economic reserves remain exploratory/speculative and were not included as such in the doctoral dissertation (Leiva, 2026); they are provided in the Observatory as an experimental extension derived from the historical extraction lifecycle.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- Modal 1: Consultable & Downloadable Canonical Reference Price Table (NO Simulators) -->
+  <div id="modal-prices" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prices-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="prices-modal-title" data-i18n="prices_title">Canonical 2007 Reference Prices (Used to Value GVP2007_PhD)</h2>
+          <p class="modal-sub" data-i18n="prices_sub">84 disjoint mineral–process series (each product appears once, sorted highest to lowest USD/kg): 19 valued with monthly 2007 prices (shown as Jan–Dec 2007 trajectories), 64 valued with a single constant 2007 price, and 1 composite not directly priced. Informational &amp; reproducibility reference only — no editable prices or simulators.</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close="modal-prices">✕</button>
+      </div>
+      <div class="modal-toolbar price-modal-toolbar">
+        <input type="search" id="price-search" class="text-input" placeholder="Filter mineral, category, or process..." />
+        <div class="price-filter-pills" id="price-filter-pills" role="group" aria-label="Filter price type">
+          <button type="button" class="price-pill active" data-filter="all">All (84)</button>
+          <button type="button" class="price-pill" data-filter="monthly">Monthly Series (19)</button>
+          <button type="button" class="price-pill" data-filter="point">Point Price (64)</button>
+        </div>
+        <div class="modal-dl-links">
+          <a href="data/downloads/MASTER_MINERAL_PRICE_TABLE.csv" download class="dl-pill">CSV</a>
+          <a href="data/downloads/MASTER_MINERAL_PRICE_TABLE.xlsx" download class="dl-pill">XLSX</a>
+          <a href="data/downloads/PRODUCTION_PRICE_UNIT_CONVERSION_TABLE.csv" download class="dl-pill" data-i18n="prices_conv">Conversions CSV</a>
+        </div>
+      </div>
+      <div class="price-gallery-scroll" id="price-gallery-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Authoritative Scientific Downloads (Float64 Precision) -->
+  <div id="modal-downloads" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dl-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="dl-modal-title" data-i18n="dl_title">Authoritative Scientific Downloads</h2>
+          <p class="modal-sub" data-i18n="dl_sub">Original Float64 district-level (1,793) datasets, bilingual master dictionary, and methodological guides.</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close="modal-downloads">✕</button>
+      </div>
+      <div class="modal-body downloads-list" id="downloads-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal 3: About & How to Cite (Exact Chapter 2 Attribution + Copy Citation Button) -->
+  <div id="modal-about" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="about-modal-title" data-i18n="about_title">About &amp; How to Cite</h2>
+        <button type="button" class="icon-btn modal-close" data-close="modal-about">✕</button>
+      </div>
+      <div class="modal-body about-body">
+        <p id="about-attribution-text" class="attribution-lead"></p>
+        <div class="chapter-box">
+          <div class="section-label" data-i18n="about_ch2_label">Primary Scientific Foundation</div>
+          <p><strong>Chapter 2:</strong> <em>Stylized Facts of Mining in Peruvian Districts: An Exploratory and Conditional Space-Time Data Analysis</em></p>
+          <p class="muted-small" data-i18n="about_scope_note">All public datasets are aggregated strictly at the 1,793-district (1993) level or higher, incorporating the approved Cajamarquilla potassium scale correction (150118, Nov 2006) and preserving B3 as the sole published composite mining index.</p>
+        </div>
+
+        <div class="cite-box">
+          <div class="section-label" data-i18n="cite_label">How to Cite (APA Reference)</div>
+          <blockquote id="citation-apa-text">Leiva, F. (2026). <em>Essays in mining and regional development in Peru: Spatial methods and satellite data</em> [Doctoral dissertation, Nagoya University].</blockquote>
+          <p class="muted-small"><strong data-i18n="cite_specific_label">Specific citation:</strong> <code>(Leiva, 2026, Chapter 2)</code></p>
+          <div class="cite-actions">
+            <button type="button" class="action-btn-primary" id="btn-copy-citation" data-i18n="btn_copy_cite">Copy Citation</button>
+            <span id="copy-cite-feedback" class="copy-feedback hidden" data-i18n="copied_msg">Copied!</span>
+            <a href="CITATION.txt" download class="dl-pill">CITATION.txt</a>
+          </div>
+        </div>
+
+        <div class="release-box" id="release-history-box">
+          <div class="section-label" data-i18n="releases_title">Version &amp; Release History</div>
+          <ul class="release-list">
+            <li>
+              <div class="release-head">
+                <span class="version-pill">v1.0.0</span>
+                <strong data-i18n="release_v1_title">v1.0.0 — Observatory Launch</strong>
+              </div>
+              <p class="muted-small" data-i18n="release_v1_desc">Initial public release of the Peruvian Mining Observatory: 1,793 harmonized districts (1993), B3 Composite Mining Activity Index (1996–2025), Cajamarquilla-corrected physical and GVP2007_PhD monetary production, MINEM/INEI employment, reconciled/harmonized investment, differentiated PIM capital stock, Weibull sigmoidal economic reserves, and canonical 2007 reference prices. Subsequent updates will be recorded sequentially below.</p>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=27"></script>
+</body>
+</html>

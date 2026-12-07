@@ -1,0 +1,33 @@
+# Peruvian Mining Observatory | Observatorio Minero del Perú (`v1.0.0`)
+
+**Author:** Favio Leiva (Nagoya University)  
+**Powered by:** Gemini 4 Neon via Antigravity
+
+An interactive, bilingual (English / Spanish), high-performance geospatial observatory of Peruvian mining activity across **1,793 harmonized 1993 districts** (`1993–2025`), built as a zero-dependency static HTML5 Canvas application ready for instant deployment on Vercel.
+
+## Key Features
+- **B3 Composite Mining Activity Index (`1996-01`–`2025-03`):** Canonical doctoral thesis window (`2001–2024`) plus fixed-parameter historical extensions (`1996–2000` and `2025-01`–`2025-03`).
+- **158 Curated Substantive Public Indicators** across 7 thematic families (with 100% of original columns preserved in the downloadable Float64 Parquet datasets):
+  - Composite Mining Index (B3)
+  - Physical Mining Production (78 mineral/product/process series, Cajamarquilla potassium scale correction applied)
+  - Monetary Mining Production (`GVP2007_PhD`, constant 2007 USD)
+  - Mining Employment (MINEM monthly administrative series & INEI 1993/2007/2017 census benchmarks)
+  - Mining Investment (MINEM reconciled & B3 harmonized series)
+  - Physical Capital Stock (differentiated PIM 12% physical / 17% exploration)
+  - Economic Mineral Reserves (`*` exploratory Weibull sigmoidal lifecycle extension, not included as such in Leiva, 2026)
+- **High-Performance Temporal Playback:** `20 obs/s` smooth `requestAnimationFrame` Canvas 2D playback with zero network requests during preloaded playback, live zoom/pan/district selection, Top 10 / Bottom 10 territorial rankings, multi-district comparison (up to 10 districts), and synchronized trajectory & distribution charts.
+- **Canonical 2007 Reference Prices:** Visual gallery of 84 disjoint mineral–process series (19 monthly 2007 price trajectories + 64 fixed 2007 point prices + 1 unpriced composite) with exact sources and downloadable CSV/XLSX tables (no editable prices or simulators).
+
+## Scientific Foundation & Citation
+The Peruvian Mining Observatory builds upon the data and methodological foundations developed in **Chapter 2** of Leiva's doctoral dissertation (*Stylized Facts of Mining in Peruvian Districts: An Exploratory and Conditional Space-Time Data Analysis*):
+
+> Leiva, F. (2026). *Essays in mining and regional development in Peru: Spatial methods and satellite data* [Doctoral dissertation, Nagoya University].
+
+Specific citation: `(Leiva, 2026, Chapter 2)`.
+
+## Local Preview & Deployment
+- **Local:** Serve the repository root with any static HTTP server (e.g., `python -m http.server 8080`).
+- **Vercel:** Import this repository directly in Vercel as a static site (root directory `.`, no build command required; `vercel.json` is preconfigured).
+
+## Release History
+- **`v1.0.0`** — Initial public launch of the Peruvian Mining Observatory.
